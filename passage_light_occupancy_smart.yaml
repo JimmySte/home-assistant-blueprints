@@ -1,0 +1,297 @@
+blueprint:
+  name: Occupancy Passage Light (Smart)
+  description: >
+    Turns a passage/hallway light on when occupancy is detected and off when
+    it clears. Uses three brightness tiers — night, morning ramp-up, and
+    full day — and can skip turning the light on entirely during the day if
+    it's already bright outside (based on sun elevation and/or an optional
+    lux sensor). Also force-turns-off a light that's been left on too long
+    once occupancy has cleared.
+  domain: automation
+  source_url: https://github.com/
+  input:
+    occupancy_device:
+      name: Occupancy Sensor (device)
+      description: The device that provides the occupancy binary sensor.
+      selector:
+        device:
+          entity:
+            - domain: binary_sensor
+              device_class: occupancy
+
+    occupancy_entity:
+      name: Occupancy Sensor (entity)
+      description: The occupancy binary_sensor entity belonging to the device above.
+      selector:
+        entity:
+          domain: binary_sensor
+          device_class: occupancy
+
+    light_target:
+      name: Light(s)
+      description: The light(s) used during the day and morning, and turned off.
+      selector:
+        target:
+          entity:
+            - domain: light
+
+    night_light_target:
+      name: Night Light(s)
+      description: The light(s) to turn on (dimmed) during true night hours.
+      selector:
+        target:
+          entity:
+            - domain: light
+
+    day_brightness:
+      name: Day Brightness (%)
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: '%'
+          mode: slider
+
+    morning_brightness:
+      name: Morning Ramp Brightness (%)
+      description: Used between "Night End" and "Morning End" — e.g. if you sleep in.
+      default: 40
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: '%'
+          mode: slider
+
+    night_brightness:
+      name: Night Brightness (%)
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: '%'
+          mode: slider
+
+    night_start:
+      name: Night Start Time
+      default: '23:00:00'
+      selector:
+        time: {}
+
+    night_end:
+      name: Night End Time
+      default: '07:00:00'
+      selector:
+        time: {}
+
+    morning_end:
+      name: Morning Ramp End Time
+      description: When the morning ramp tier hands off to full day brightness.
+      default: '09:00:00'
+      selector:
+        time: {}
+
+    daylight_skip_enabled:
+      name: Skip Turn-On When Bright Outside
+      description: If enabled, the light won't turn on during the day tier when it's already bright.
+      default: true
+      selector:
+        boolean: {}
+
+    sun_elevation_threshold:
+      name: Sun Elevation Threshold (°)
+      description: Sun elevation above which it's considered "bright enough" outside.
+      default: 15
+      selector:
+        number:
+          min: -10
+          max: 90
+          unit_of_measurement: '°'
+          mode: slider
+
+    illuminance_sensor:
+      name: Illuminance Sensor (optional)
+      description: Optional lux sensor. If set, this is checked alongside sun elevation.
+      default: ''
+      selector:
+        entity:
+          domain: sensor
+          device_class: illuminance
+
+    illuminance_threshold:
+      name: Illuminance Threshold (lx)
+      description: Lux level above which it's considered "bright enough" outside (only used if a sensor is set above).
+      default: 50
+      selector:
+        number:
+          min: 0
+          max: 10000
+          unit_of_measurement: lx
+          mode: box
+
+    off_delay_night:
+      name: Off Delay (night, after occupancy clears)
+      default:
+        minutes: 1
+      selector:
+        duration: {}
+
+    off_delay_day:
+      name: Off Delay (day/morning, after occupancy clears)
+      default:
+        minutes: 5
+      selector:
+        duration: {}
+
+    on_duration:
+      name: "\"Left On\" Trigger Duration"
+      description: How long the light must stay on before the left-on check engages.
+      default:
+        hours: 1
+      selector:
+        duration: {}
+
+    left_on_clear_duration:
+      name: "\"Left On\" Occupancy-Clear Duration"
+      description: How long occupancy must be clear before an already-on light gets force-turned-off.
+      default:
+        minutes: 30
+      selector:
+        duration: {}
+
+mode: single
+
+variables:
+  daylight_skip_enabled: !input daylight_skip_enabled
+  sun_elevation_threshold: !input sun_elevation_threshold
+  illuminance_sensor: !input illuminance_sensor
+  illuminance_threshold: !input illuminance_threshold
+
+triggers:
+  - type: occupied
+    device_id: !input occupancy_device
+    entity_id: !input occupancy_entity
+    domain: binary_sensor
+    trigger: device
+    id: occupied
+  - type: not_occupied
+    device_id: !input occupancy_device
+    entity_id: !input occupancy_entity
+    domain: binary_sensor
+    trigger: device
+    id: clear
+  - trigger: light.turned_on
+    target: !input light_target
+    options:
+      behavior: each
+      for: !input on_duration
+    id: Light Left On
+
+conditions: []
+
+actions:
+  - choose:
+      # --- Occupancy cleared: turn off after a delay (shorter at night) ---
+      - conditions:
+          - condition: trigger
+            id:
+              - clear
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: time
+                    after: !input night_start
+                    before: !input night_end
+                sequence:
+                  - delay: !input off_delay_night
+                  - action: light.turn_off
+                    metadata: {}
+                    target: !input light_target
+                    data: {}
+            default:
+              - delay: !input off_delay_day
+              - action: light.turn_off
+                metadata: {}
+                target: !input light_target
+                data: {}
+
+      # --- Occupancy detected: pick a brightness tier ---
+      - conditions:
+          - condition: trigger
+            id:
+              - occupied
+        sequence:
+          - choose:
+              # True night: dim, on the dedicated night light
+              - conditions:
+                  - condition: time
+                    after: !input night_start
+                    before: !input night_end
+                sequence:
+                  - action: light.turn_on
+                    metadata: {}
+                    target: !input night_light_target
+                    data:
+                      brightness_pct: !input night_brightness
+
+              # Morning ramp: medium brightness (handles sleeping in)
+              - conditions:
+                  - condition: time
+                    after: !input night_end
+                    before: !input morning_end
+                sequence:
+                  - action: light.turn_on
+                    metadata: {}
+                    target: !input light_target
+                    data:
+                      brightness_pct: !input morning_brightness
+
+              # Full day: skip entirely if it's already bright outside
+              - conditions:
+                  - condition: time
+                    after: !input morning_end
+                    before: !input night_start
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: >-
+                              {{ daylight_skip_enabled and (
+                                   state_attr('sun.sun', 'elevation') | float(0) >= sun_elevation_threshold
+                                   or (illuminance_sensor not in ['', none]
+                                       and states(illuminance_sensor) | float(-1) >= illuminance_threshold)
+                                 ) }}
+                        sequence: []
+                    default:
+                      - action: light.turn_on
+                        metadata: {}
+                        target: !input light_target
+                        data:
+                          brightness_pct: !input day_brightness
+            default:
+              - action: light.turn_on
+                metadata: {}
+                target: !input light_target
+                data:
+                  brightness_pct: !input day_brightness
+
+      # --- Left on too long with no one around: force off ---
+      - conditions:
+          - condition: and
+            conditions:
+              - condition: trigger
+                id:
+                  - Light Left On
+              - condition: occupancy.is_not_detected
+                target:
+                  device_id: !input occupancy_device
+                options:
+                  behavior: any
+                  for: !input left_on_clear_duration
+        sequence:
+          - action: light.turn_off
+            metadata: {}
+            target: !input light_target
+            data: {}
