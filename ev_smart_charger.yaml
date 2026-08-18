@@ -1,0 +1,216 @@
+blueprint:
+  name: Smart EV Charger Controller
+  description: >
+    Automatically toggles an EV charger based on discounted electricity times
+    or sufficient solar production. Uses separate ON and OFF thresholds so the
+    charger doesn't instantly turn off when it consumes your excess solar.
+    Optionally suppresses/stops overnight charging once the car's battery is
+    already above a chosen percentage.
+  domain: automation
+  input:
+    charger_config:
+      name: Charger
+      input:
+        ev_charger:
+          name: EV Charger Switch
+          description: The switch entity that controls your EV charger.
+          selector:
+            entity:
+              domain: switch
+
+    discount_config:
+      name: Off-Peak / Discount Window
+      input:
+        discount_start:
+          name: Discount Start Time
+          description: The time of day when your discounted energy rate begins.
+          selector:
+            time: {}
+        discount_end:
+          name: Discount End Time
+          description: The time of day when your discounted energy rate ends.
+          selector:
+            time: {}
+
+    solar_config:
+      name: Solar
+      input:
+        solar_sensor:
+          name: Solar Production/Export Sensor
+          description: The sensor that tracks your solar excess/export.
+          selector:
+            entity:
+              domain: sensor
+        solar_on_threshold:
+          name: Solar Power ON Threshold
+          description: The minimum excess solar output required to TURN ON the charger (e.g. 3500).
+          selector:
+            number:
+              min: 0
+              max: 15000
+              mode: box
+        solar_off_threshold:
+          name: Solar Power OFF Threshold
+          description: >
+            The export level that will TURN OFF the charger. If your sensor
+            bottoms out at 0, set this to a small number like 10 to ensure it
+            triggers.
+          default: 10
+          selector:
+            number:
+              min: -15000
+              max: 15000
+              mode: box
+        delay_time:
+          name: Cloud/Delay Hysteresis (Minutes)
+          description: >
+            How many minutes the solar must stay past a threshold before
+            toggling. Prevents rapid switching.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 60
+              unit_of_measurement: minutes
+              mode: slider
+
+    battery_config:
+      name: Night / Battery Limit (optional)
+      description: >
+        Prevents the charger from running overnight once the car's battery is
+        already above a set percentage. If you don't have a battery-level
+        sensor, point this at any sensor that always reads 0 and leave
+        "Max Night Charge %" at 100 to effectively disable this feature.
+      input:
+        battery_sensor:
+          name: EV Battery Level Sensor
+          description: Sensor reporting the car's state of charge, in %.
+          selector:
+            entity:
+              domain: sensor
+        night_start:
+          name: Night Window Start
+          description: Start of the hours during which the battery cap applies.
+          default: '22:00:00'
+          selector:
+            time: {}
+        night_end:
+          name: Night Window End
+          description: End of the hours during which the battery cap applies.
+          default: '06:00:00'
+          selector:
+            time: {}
+        max_night_charge:
+          name: Max Battery % to Allow Night Charging
+          description: >
+            If it's within the night window and the battery is at or above
+            this percentage, the charger will not be turned on - and will be
+            turned off if it's already running.
+          default: 80
+          selector:
+            number:
+              min: 0
+              max: 100
+              unit_of_measurement: '%'
+              mode: slider
+
+mode: restart
+
+trigger:
+  # Triggers to turn ON
+  - platform: time
+    at: !input discount_start
+    id: 'turn_on'
+  - platform: numeric_state
+    entity_id: !input solar_sensor
+    above: !input solar_on_threshold
+    for:
+      minutes: !input delay_time
+    id: 'turn_on'
+
+  # Triggers to evaluate turning OFF
+  - platform: time
+    at: !input discount_end
+    id: 'turn_off'
+  - platform: numeric_state
+    entity_id: !input solar_sensor
+    below: !input solar_off_threshold
+    for:
+      minutes: !input delay_time
+    id: 'turn_off'
+
+  # Re-evaluate whenever the battery level changes (so we can stop an
+  # overnight charge as soon as the car crosses the cap, not just at the
+  # next scheduled trigger)
+  - platform: state
+    entity_id: !input battery_sensor
+    id: 'battery_update'
+
+  # Also re-check right as the night window begins, in case the battery was
+  # already above the cap before the window started
+  - platform: time
+    at: !input night_start
+    id: 'battery_update'
+
+variables:
+  night_start_time: !input night_start
+  night_end_time: !input night_end
+  max_night_charge_pct: !input max_night_charge
+
+condition: []
+
+action:
+  - choose:
+      # CONDITION TO TURN ON
+      - conditions:
+          - condition: trigger
+            id: 'turn_on'
+          # Don't start a charge overnight if the battery is already full enough
+          - condition: not
+            conditions:
+              - condition: and
+                conditions:
+                  - condition: time
+                    after: !input night_start
+                    before: !input night_end
+                  - condition: numeric_state
+                    entity_id: !input battery_sensor
+                    above: !input max_night_charge
+        sequence:
+          - service: switch.turn_on
+            target:
+              entity_id: !input ev_charger
+
+      # CONDITION TO TURN OFF (discount window ended / solar dropped off)
+      - conditions:
+          - condition: trigger
+            id: 'turn_off'
+          # Ensure we are NOT currently inside the discount window
+          - condition: not
+            conditions:
+              - condition: time
+                after: !input discount_start
+                before: !input discount_end
+          # Ensure the solar export is actually below the off threshold
+          - condition: numeric_state
+            entity_id: !input solar_sensor
+            below: !input solar_off_threshold
+        sequence:
+          - service: switch.turn_off
+            target:
+              entity_id: !input ev_charger
+
+      # CONDITION TO TURN OFF (battery crossed the night cap)
+      - conditions:
+          - condition: trigger
+            id: 'battery_update'
+          - condition: time
+            after: !input night_start
+            before: !input night_end
+          - condition: numeric_state
+            entity_id: !input battery_sensor
+            above: !input max_night_charge
+        sequence:
+          - service: switch.turn_off
+            target:
+              entity_id: !input ev_charger
