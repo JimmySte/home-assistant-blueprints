@@ -4,8 +4,9 @@ blueprint:
     Automatically toggles an EV charger based on discounted electricity times
     or sufficient solar production. Uses separate ON and OFF thresholds so the
     charger doesn't instantly turn off when it consumes your excess solar.
-    Optionally suppresses/stops overnight charging once the car's battery is
-    already above a chosen percentage.
+    Also stops charging once the car reports 100% (or a chosen level), once
+    it's no longer actually drawing power, once the car leaves home, and
+    optionally caps overnight charging at a chosen battery percentage.
   domain: automation
   input:
     charger_config:
@@ -75,12 +76,13 @@ blueprint:
               mode: slider
 
     battery_config:
-      name: Night / Battery Limit (optional)
+      name: Battery Limits
       description: >
-        Prevents the charger from running overnight once the car's battery is
-        already above a set percentage. If you don't have a battery-level
-        sensor, point this at any sensor that always reads 0 and leave
-        "Max Night Charge %" at 100 to effectively disable this feature.
+        Controls how full the car can get. The night cap is a softer limit
+        that only applies during set hours; the full-charge limit applies at
+        any time. If you don't have a battery-level sensor, point this at any
+        sensor that always reads 0 and leave both percentages at 100 to
+        effectively disable these checks.
       input:
         battery_sensor:
           name: EV Battery Level Sensor
@@ -88,15 +90,27 @@ blueprint:
           selector:
             entity:
               domain: sensor
+        full_charge_percentage:
+          name: Full Charge %
+          description: >
+            The charger will turn off (any time of day) once the battery
+            reaches this percentage.
+          default: 100
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: '%'
+              mode: slider
         night_start:
           name: Night Window Start
-          description: Start of the hours during which the battery cap applies.
+          description: Start of the hours during which the lower night cap applies.
           default: '22:00:00'
           selector:
             time: {}
         night_end:
           name: Night Window End
-          description: End of the hours during which the battery cap applies.
+          description: End of the hours during which the lower night cap applies.
           default: '06:00:00'
           selector:
             time: {}
@@ -114,7 +128,58 @@ blueprint:
               unit_of_measurement: '%'
               mode: slider
 
+    presence_config:
+      name: Presence & Draw Detection (optional)
+      description: >
+        Stops the charger if the car isn't home, or if it's plugged in but
+        no longer actually pulling power (finished early, unplugged, or
+        charge limit reached on the car's side). If you don't have these
+        sensors, point car_presence_sensor at an always-'home' device
+        tracker and charger_power_sensor at an always-high sensor to
+        effectively disable these checks.
+      input:
+        car_presence_sensor:
+          name: Car Presence (device_tracker)
+          description: >
+            A device_tracker entity for the car (state 'home' / 'not_home') -
+            e.g. from a car integration, Life360, or a phone in the car.
+          selector:
+            entity:
+              domain: device_tracker
+        charger_power_sensor:
+          name: Charger/Car Power Draw Sensor
+          description: Sensor reporting the actual power (W) currently flowing to the car.
+          selector:
+            entity:
+              domain: sensor
+        min_charging_power:
+          name: Minimum "Actually Charging" Power
+          description: >
+            If the charger is on but draw stays below this for the delay
+            below, it's treated as finished/unplugged and turned off.
+          default: 200
+          selector:
+            number:
+              min: 0
+              max: 5000
+              unit_of_measurement: W
+              mode: box
+        no_draw_delay:
+          name: No-Draw Delay (Minutes)
+          description: How long draw must stay low before the charger is turned off.
+          default: 10
+          selector:
+            number:
+              min: 0
+              max: 60
+              unit_of_measurement: minutes
+              mode: slider
+
 mode: restart
+
+variables:
+  battery_sensor_entity: !input battery_sensor
+  full_charge_pct: !input full_charge_percentage
 
 trigger:
   # Triggers to turn ON
@@ -128,7 +193,7 @@ trigger:
       minutes: !input delay_time
     id: 'turn_on'
 
-  # Triggers to evaluate turning OFF
+  # Triggers to evaluate the scheduled/solar OFF logic
   - platform: time
     at: !input discount_end
     id: 'turn_off'
@@ -139,33 +204,46 @@ trigger:
       minutes: !input delay_time
     id: 'turn_off'
 
-  # Re-evaluate whenever the battery level changes (so we can stop an
-  # overnight charge as soon as the car crosses the cap, not just at the
-  # next scheduled trigger)
+  # Re-evaluate whenever the battery level changes, and right as the night
+  # window starts (covers both the night cap and the full-charge cutoff)
   - platform: state
     entity_id: !input battery_sensor
     id: 'battery_update'
-
-  # Also re-check right as the night window begins, in case the battery was
-  # already above the cap before the window started
   - platform: time
     at: !input night_start
     id: 'battery_update'
 
-variables:
-  night_start_time: !input night_start
-  night_end_time: !input night_end
-  max_night_charge_pct: !input max_night_charge
+  # Car no longer drawing power while the charger is on
+  - platform: numeric_state
+    entity_id: !input charger_power_sensor
+    below: !input min_charging_power
+    for:
+      minutes: !input no_draw_delay
+    id: 'no_draw_off'
+
+  # Car left home
+  - platform: state
+    entity_id: !input car_presence_sensor
+    to: 'not_home'
+    id: 'car_away_off'
 
 condition: []
 
 action:
   - choose:
-      # CONDITION TO TURN ON
+      # TURN ON
       - conditions:
           - condition: trigger
             id: 'turn_on'
-          # Don't start a charge overnight if the battery is already full enough
+          # Car has to actually be home
+          - condition: state
+            entity_id: !input car_presence_sensor
+            state: 'home'
+          # Don't (re)start if already fully charged
+          - condition: numeric_state
+            entity_id: !input battery_sensor
+            below: !input full_charge_percentage
+          # Don't start an overnight charge if already above the night cap
           - condition: not
             conditions:
               - condition: and
@@ -181,17 +259,15 @@ action:
             target:
               entity_id: !input ev_charger
 
-      # CONDITION TO TURN OFF (discount window ended / solar dropped off)
+      # TURN OFF - discount window ended / solar dropped off
       - conditions:
           - condition: trigger
             id: 'turn_off'
-          # Ensure we are NOT currently inside the discount window
           - condition: not
             conditions:
               - condition: time
                 after: !input discount_start
                 before: !input discount_end
-          # Ensure the solar export is actually below the off threshold
           - condition: numeric_state
             entity_id: !input solar_sensor
             below: !input solar_off_threshold
@@ -200,7 +276,19 @@ action:
             target:
               entity_id: !input ev_charger
 
-      # CONDITION TO TURN OFF (battery crossed the night cap)
+      # TURN OFF - fully charged (any time of day)
+      - conditions:
+          - condition: trigger
+            id: 'battery_update'
+          - condition: template
+            value_template: >-
+              {{ states(battery_sensor_entity) | float(0) >= full_charge_pct | float(0) }}
+        sequence:
+          - service: switch.turn_off
+            target:
+              entity_id: !input ev_charger
+
+      # TURN OFF - over the overnight cap
       - conditions:
           - condition: trigger
             id: 'battery_update'
@@ -210,6 +298,27 @@ action:
           - condition: numeric_state
             entity_id: !input battery_sensor
             above: !input max_night_charge
+        sequence:
+          - service: switch.turn_off
+            target:
+              entity_id: !input ev_charger
+
+      # TURN OFF - plugged in but no longer drawing power
+      - conditions:
+          - condition: trigger
+            id: 'no_draw_off'
+          - condition: state
+            entity_id: !input ev_charger
+            state: 'on'
+        sequence:
+          - service: switch.turn_off
+            target:
+              entity_id: !input ev_charger
+
+      # TURN OFF - car left home
+      - conditions:
+          - condition: trigger
+            id: 'car_away_off'
         sequence:
           - service: switch.turn_off
             target:
