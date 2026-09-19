@@ -1,12 +1,17 @@
 blueprint:
-  name: Occupancy Passage Light (Smart)
+  name: Occupancy Passage Light (Smart + Override)
   description: >
     Turns a passage/hallway light on when occupancy is detected and off when
-    it clears. Uses three brightness tiers — night, morning ramp-up, and
-    full day — and can skip turning the light on entirely during the day if
-    it's already bright outside (based on sun elevation and/or an optional
-    lux sensor). Also force-turns-off a light that's been left on too long
-    once occupancy has cleared.
+    it clears. Uses three brightness tiers — night, morning ramp-up, and full
+    day — and can skip turning the light on during the day if it's already
+    bright outside. Also force-turns-off a light left on too long with no one
+    around.
+
+    Supports a manual override helper: create an `input_boolean` helper first
+    (Settings > Devices & Services > Helpers > Create Helper > Toggle), then
+    select it below. Turning that helper ON immediately turns the light on
+    and pauses occupancy-based control. Turning it OFF turns the light off
+    and immediately hands control back to the motion sensor.
   domain: automation
   source_url: https://github.com/
   input:
@@ -42,6 +47,26 @@ blueprint:
         target:
           entity:
             - domain: light
+
+    override_switch:
+      name: Manual Override Helper
+      description: >
+        An input_boolean helper you create yourself. ON = manual control
+        (light forced on, occupancy ignored). OFF = light forced off,
+        occupancy sensing resumes immediately.
+      selector:
+        entity:
+          domain: input_boolean
+
+    override_brightness:
+      name: Override "On" Brightness (%)
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: '%'
+          mode: slider
 
     day_brightness:
       name: Day Brightness (%)
@@ -168,6 +193,7 @@ variables:
   sun_elevation_threshold: !input sun_elevation_threshold
   illuminance_sensor: !input illuminance_sensor
   illuminance_threshold: !input illuminance_threshold
+  override_switch: !input override_switch
 
 triggers:
   - type: occupied
@@ -188,16 +214,51 @@ triggers:
       behavior: each
       for: !input on_duration
     id: Light Left On
+  - trigger: state
+    entity_id: !input override_switch
+    to: 'on'
+    id: override_on
+  - trigger: state
+    entity_id: !input override_switch
+    to: 'off'
+    id: override_off
 
 conditions: []
 
 actions:
   - choose:
+      # --- Manual override turned ON: force light on, occupancy control pauses itself ---
+      - conditions:
+          - condition: trigger
+            id:
+              - override_on
+        sequence:
+          - action: light.turn_on
+            metadata: {}
+            target: !input light_target
+            data:
+              brightness_pct: !input override_brightness
+
+      # --- Manual override turned OFF: force light off, occupancy control resumes immediately ---
+      - conditions:
+          - condition: trigger
+            id:
+              - override_off
+        sequence:
+          - action: light.turn_off
+            metadata: {}
+            target: !input light_target
+            data: {}
+
       # --- Occupancy cleared: turn off after a delay (shorter at night) ---
+      # Skipped entirely while override is active.
       - conditions:
           - condition: trigger
             id:
               - clear
+          - condition: state
+            entity_id: !input override_switch
+            state: 'off'
         sequence:
           - choose:
               - conditions:
@@ -218,10 +279,14 @@ actions:
                 data: {}
 
       # --- Occupancy detected: pick a brightness tier ---
+      # Skipped entirely while override is active.
       - conditions:
           - condition: trigger
             id:
               - occupied
+          - condition: state
+            entity_id: !input override_switch
+            state: 'off'
         sequence:
           - choose:
               # True night: dim, on the dedicated night light
@@ -278,12 +343,16 @@ actions:
                   brightness_pct: !input day_brightness
 
       # --- Left on too long with no one around: force off ---
+      # Skipped entirely while override is active (don't fight a manually-on light).
       - conditions:
           - condition: and
             conditions:
               - condition: trigger
                 id:
                   - Light Left On
+              - condition: state
+                entity_id: !input override_switch
+                state: 'off'
               - condition: occupancy.is_not_detected
                 target:
                   device_id: !input occupancy_device
