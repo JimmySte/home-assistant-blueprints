@@ -6,7 +6,9 @@ blueprint:
     charger doesn't instantly turn off when it consumes your excess solar.
     Also stops charging once the car reports 100% (or a chosen level), once
     it's no longer actually drawing power, once the car leaves home, and
-    optionally caps overnight charging at a chosen battery percentage.
+    can skip overnight charging when the battery is already above a chosen
+    percentage at the start of the night (it never cuts off a charge that
+    has already started).
   domain: automation
   input:
     charger_config:
@@ -117,9 +119,10 @@ blueprint:
         max_night_charge:
           name: Max Battery % to Allow Night Charging
           description: >
-            If it's within the night window and the battery is at or above
-            this percentage, the charger will not be turned on - and will be
-            turned off if it's already running.
+            Overnight charging only starts if the battery is at or below this
+            percentage. Once it has started it keeps charging past it, until
+            Full Charge %, the car stops drawing power, or the discount window
+            ends.
           default: 80
           selector:
             number:
@@ -243,7 +246,7 @@ action:
           - condition: numeric_state
             entity_id: !input battery_sensor
             below: !input full_charge_percentage
-          # Don't start an overnight charge if already above the night cap
+          # Don't start an overnight charge if already above the night start limit
           - condition: not
             conditions:
               - condition: and
@@ -283,21 +286,6 @@ action:
           - condition: template
             value_template: >-
               {{ states(battery_sensor_entity) | float(0) >= full_charge_pct | float(0) }}
-        sequence:
-          - service: switch.turn_off
-            target:
-              entity_id: !input ev_charger
-
-      # TURN OFF - over the overnight cap
-      - conditions:
-          - condition: trigger
-            id: 'battery_update'
-          - condition: time
-            after: !input night_start
-            before: !input night_end
-          - condition: numeric_state
-            entity_id: !input battery_sensor
-            above: !input max_night_charge
         sequence:
           - service: switch.turn_off
             target:
