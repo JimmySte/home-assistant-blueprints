@@ -1,0 +1,795 @@
+{
+  "views": [
+    {
+      "title": "Timer Test",
+      "type": "sections",
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "input_boolean.timer_tile_test",
+              "more_info_timers": true
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "light.study_light"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "climate.izone_controller_000110201",
+              "name": "iZone AC"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "climate.bed_3",
+              "name": "Study zone"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "switch.range_hood",
+              "name": "Range hood (local)",
+              "icon": "mdi:stove"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "fan.samsung_range_hood_ahd_ww_tp1_22_common",
+              "name": "Range hood (SmartThings)",
+              "icon": "mdi:stove"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "light.range_hood_light",
+              "name": "Range hood light"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "light.inside_lights"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "light.outside_lights"
+            },
+            {
+              "type": "custom:timer-tile-card",
+              "entity": "light.passage_lights"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Energy",
+      "path": "energy",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:energy-flow-card",
+              "offpeak_limit": 80,
+              "house_card": {
+                "exclude": [
+                  "sensor.washer_power"
+                ],
+                "ac_entities": [
+                  "climate.izone_controller_000110201",
+                  "climate.faikin_wifi_module_mqtt_hvac",
+                  "climate.heater",
+                  "climate.goldair_2000w_ceramic_tower_heater"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "AC",
+      "path": "ac",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:ducted-ac-card"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:ducted-ac-card",
+              "compact": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "iPad preview",
+      "path": "ipad-preview",
+      "type": "sections",
+      "max_columns": 3,
+      "dense_section_placement": false,
+      "header": {
+        "layout": "responsive",
+        "badges_position": "bottom",
+        "badges_wrap": "scroll",
+        "card": {
+          "type": "custom:attention-card",
+          "grid_options": {
+            "columns": "full"
+          },
+          "extra": [
+            {
+              "entity": "binary_sensor.side_gate",
+              "state": "on",
+              "when": {
+                "entity": "sun.sun",
+                "state": "below_horizon"
+              },
+              "for": 5,
+              "until": 30,
+              "icon": "mdi:gate-open",
+              "text": "Side gate open"
+            },
+            {
+              "entity": "binary_sensor.side_gate",
+              "state": "on",
+              "when": {
+                "entity": "sun.sun",
+                "state": "below_horizon"
+              },
+              "for": 30,
+              "icon": "mdi:gate-open",
+              "text": "Side gate left open",
+              "color": "var(--error-color, #db4437)"
+            },
+            {
+              "entity": "binary_sensor.linen_cupboard_door_sensor",
+              "state": "on",
+              "for": 10,
+              "until": 30,
+              "icon": "mdi:door-open",
+              "text": "Linen cupboard open"
+            },
+            {
+              "entity": "binary_sensor.linen_cupboard_door_sensor",
+              "state": "on",
+              "for": 30,
+              "icon": "mdi:door-open",
+              "text": "Linen cupboard left open",
+              "color": "var(--error-color, #db4437)"
+            },
+            {
+              "entity": "sensor.alpstuga_air_quality_monitor_carbon_dioxide",
+              "above": 1000,
+              "icon": "mdi:molecule-co2",
+              "text": "Kitchen air stuffy",
+              "show_value": true,
+              "unit": " ppm"
+            },
+            {
+              "entity": "sensor.alpstuga_air_quality_monitor_pm2_5",
+              "above": 25,
+              "icon": "mdi:smoke",
+              "text": "Kitchen air smoky",
+              "show_value": true,
+              "unit": " µg/m³"
+            },
+            {
+              "entity": "binary_sensor.side_gate_camera_view",
+              "state": "on",
+              "for": 60,
+              "icon": "mdi:cctv-off",
+              "text": "Gate camera view unclear — check the lens"
+            },
+            {
+              "entity": "binary_sensor.slzb_mr1_ethernet",
+              "state": "unavailable",
+              "for": 10,
+              "icon": "mdi:router-wireless-off",
+              "text": "Thread coordinator (SLZB-MR1) offline — check its power and cable",
+              "color": "var(--error-color, #db4437)"
+            },
+            {
+              "entity": "binary_sensor.openthread_border_router_running",
+              "state": "off",
+              "for": 5,
+              "icon": "mdi:access-point-network-off",
+              "text": "Thread border router (OTBR) has stopped",
+              "color": "var(--error-color, #db4437)"
+            },
+            {
+              "entity": "sensor.alpstuga_air_quality_monitor_temperature",
+              "state": "unavailable",
+              "for": 10,
+              "when": [
+                {
+                  "entity": "binary_sensor.slzb_mr1_ethernet",
+                  "state": [
+                    "on",
+                    "off"
+                  ]
+                },
+                {
+                  "entity": "binary_sensor.openthread_border_router_running",
+                  "state": "on"
+                }
+              ],
+              "icon": "mdi:access-point-network-off",
+              "text": "Thread devices offline — the border router (OTBR) may need a restart"
+            }
+          ]
+        }
+      },
+      "badges": [
+        {
+          "type": "entity",
+          "show_name": true,
+          "show_state": true,
+          "show_icon": true,
+          "entity": "person.james",
+          "tap_action": {
+            "action": "none"
+          }
+        },
+        {
+          "type": "entity",
+          "show_name": true,
+          "show_state": true,
+          "show_icon": true,
+          "entity": "person.erin",
+          "show_entity_picture": false,
+          "tap_action": {
+            "action": "none"
+          }
+        },
+        {
+          "type": "entity",
+          "entity": "binary_sensor.side_gate",
+          "show_name": true,
+          "name": "Side gate",
+          "icon": "mdi:gate"
+        },
+        {
+          "type": "entity",
+          "show_name": false,
+          "show_state": false,
+          "show_icon": true,
+          "entity": "light.h70c4",
+          "visibility": [
+            {
+              "condition": "state",
+              "entity": "light.h70c4",
+              "state_not": "unavailable"
+            }
+          ]
+        },
+        {
+          "type": "entity",
+          "entity": "sensor.ws3900c_daily_rain",
+          "name": "Rain today",
+          "icon": "mdi:weather-rainy",
+          "show_name": true,
+          "show_state": true,
+          "show_icon": true
+        },
+        {
+          "type": "entity",
+          "entity": "sensor.heat_pump_temperature",
+          "show_name": true,
+          "name": "Hot water"
+        }
+      ],
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "show_name": true,
+              "show_icon": true,
+              "show_state": false,
+              "type": "glance",
+              "entities": [
+                {
+                  "entity": "light.inside_lights",
+                  "name": "Inside"
+                },
+                {
+                  "entity": "input_boolean.passage_light_override",
+                  "name": "Hall",
+                  "tap_action": {
+                    "action": "toggle"
+                  }
+                },
+                {
+                  "entity": "scene.open_blinds",
+                  "name": "Open",
+                  "icon": "mdi:roller-shade",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "scene.turn_on",
+                    "target": {
+                      "entity_id": "scene.open_blinds"
+                    }
+                  },
+                  "hold_action": {
+                    "action": "more-info",
+                    "entity": "cover.blinds"
+                  }
+                },
+                {
+                  "entity": "scene.close_blinds",
+                  "name": "Close",
+                  "icon": "mdi:roller-shade-closed",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "scene.turn_on",
+                    "target": {
+                      "entity_id": "scene.close_blinds"
+                    }
+                  },
+                  "hold_action": {
+                    "action": "more-info",
+                    "entity": "cover.blinds"
+                  }
+                },
+                {
+                  "entity": "switch.smart_plug_mini_2",
+                  "show_last_changed": false,
+                  "icon": "mdi:television",
+                  "name": "TV"
+                }
+              ],
+              "columns": 5,
+              "state_color": true
+            },
+            {
+              "type": "custom:tabs-card",
+              "id": "ipad-weather",
+              "tabs": [
+                {
+                  "title": "Forecast",
+                  "icon": "mdi:weather-partly-cloudy",
+                  "card": {
+                    "type": "custom:clock-weather-card",
+                    "entity": "weather.openweathermap",
+                    "sections": {
+                      "header": {
+                        "weather_icon_type": "flat",
+                        "weather_icon_size": "6.5rem",
+                        "rows": [
+                          {
+                            "font_size": "2.6rem",
+                            "segments": [
+                              {
+                                "type": "time"
+                              }
+                            ]
+                          },
+                          {
+                            "segments": [
+                              {
+                                "type": "date"
+                              }
+                            ]
+                          },
+                          {
+                            "segments": [
+                              {
+                                "type": "icon",
+                                "icon": "mdi:thermometer"
+                              },
+                              {
+                                "type": "weather",
+                                "attribute": "temperature"
+                              },
+                              {
+                                "type": "text",
+                                "text": " · feels "
+                              },
+                              {
+                                "type": "weather",
+                                "attribute": "apparent_temperature"
+                              }
+                            ]
+                          },
+                          {
+                            "segments": [
+                              {
+                                "type": "icon",
+                                "icon": "mdi:water-percent"
+                              },
+                              {
+                                "type": "weather",
+                                "attribute": "humidity"
+                              },
+                              {
+                                "type": "text",
+                                "text": "  "
+                              },
+                              {
+                                "type": "icon",
+                                "icon": "mdi:weather-windy"
+                              },
+                              {
+                                "type": "template",
+                                "template": "{{ state_attr('weather.openweathermap','wind_speed') | round(0) }} km/h"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "forecast_strip": {
+                        "count": 5
+                      },
+                      "forecast_list": {
+                        "count": 7,
+                        "row_height": "30px"
+                      }
+                    }
+                  }
+                },
+                {
+                  "title": "Radar",
+                  "icon": "mdi:radar",
+                  "card": {
+                    "type": "iframe",
+                    "url": "https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=default&metricTemp=default&metricWind=default&zoom=7&overlay=rain&product=ecmwf&level=surface&lat=-37.6&lon=144.8",
+                    "aspect_ratio": "50%"
+                  }
+                },
+                {
+                  "title": "Temps",
+                  "icon": "mdi:chart-line",
+                  "card": {
+                    "type": "custom:temp-history-card",
+                    "title": "Inside vs outside",
+                    "hours": 24,
+                    "outside": {
+                      "entity": "sensor.ws3900c_outdoor_temperature",
+                      "name": "Outside",
+                      "humidity": "sensor.ws3900c_humidity"
+                    },
+                    "rooms": [
+                      {
+                        "entity": "sensor.ws3900c_temperature_4",
+                        "humidity": "sensor.ws3900c_humidity_4",
+                        "name": "Lounge"
+                      },
+                      {
+                        "entity": "sensor.alpstuga_air_quality_monitor_temperature",
+                        "name": "Kitchen",
+                        "humidity": "sensor.alpstuga_air_quality_monitor_humidity"
+                      },
+                      {
+                        "entity": "sensor.timmerflotte_temp_hmd_sensor_temperature",
+                        "humidity": "sensor.timmerflotte_temp_hmd_sensor_humidity",
+                        "name": "Bedroom"
+                      },
+                      {
+                        "entity": "sensor.ws3900c_temperature_1",
+                        "humidity": "sensor.ws3900c_humidity_1",
+                        "name": "Study"
+                      },
+                      {
+                        "entity": "sensor.ws3900c_temperature_2",
+                        "humidity": "sensor.ws3900c_humidity_2",
+                        "name": "Back Room"
+                      },
+                      {
+                        "entity": "sensor.ws3900c_temperature_5",
+                        "humidity": "sensor.ws3900c_humidity_5",
+                        "name": "Laundry"
+                      },
+                      {
+                        "entity": "climate.bed_2",
+                        "name": "Guest"
+                      }
+                    ],
+                    "ac": [
+                      {
+                        "entity": "climate.izone_controller_000110201",
+                        "name": "Ducted"
+                      },
+                      {
+                        "entity": "climate.faikin_wifi_module_mqtt_hvac",
+                        "name": "Back Rm"
+                      }
+                    ],
+                    "chart_height": 60,
+                    "compact_stats": true,
+                    "info": [
+                      {
+                        "name": "Kitchen air",
+                        "color": "#66bb6a",
+                        "more": "sensor.alpstuga_air_quality_monitor_air_quality",
+                        "items": [
+                          {
+                            "entity": "sensor.alpstuga_air_quality_monitor_air_quality"
+                          },
+                          {
+                            "entity": "sensor.alpstuga_air_quality_monitor_carbon_dioxide",
+                            "label": "CO₂"
+                          },
+                          {
+                            "entity": "sensor.alpstuga_air_quality_monitor_pm2_5",
+                            "label": "PM2.5"
+                          }
+                        ]
+                      },
+                      {
+                        "name": "Rain",
+                        "color": "#42a5f5",
+                        "more": "sensor.ws3900c_daily_rain",
+                        "items": [
+                          {
+                            "entity": "sensor.ws3900c_daily_rain",
+                            "unit": " mm today"
+                          },
+                          {
+                            "entity": "sensor.ws3900c_rain_rate",
+                            "unit": " mm/h"
+                          },
+                          {
+                            "entity": "sensor.ws3900c_event_rain",
+                            "label": "event",
+                            "unit": " mm"
+                          }
+                        ]
+                      }
+                    ],
+                    "fill_column": true,
+                    "rain": "sensor.ws3900c_total_rain"
+                  }
+                },
+                {
+                  "title": "Energy",
+                  "icon": "mdi:solar-power-variant",
+                  "card": {
+                    "type": "custom:energy-history-card",
+                    "title": "Solar & power",
+                    "chart_height": 60,
+                    "fill_column": true
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:energy-flow-card",
+              "compact": true,
+              "offpeak_limit": 80,
+              "house_card": {
+                "exclude": [
+                  "sensor.washer_power"
+                ],
+                "ac_entities": [
+                  "climate.izone_controller_000110201",
+                  "climate.faikin_wifi_module_mqtt_hvac",
+                  "climate.heater",
+                  "climate.goldair_2000w_ceramic_tower_heater"
+                ]
+              }
+            },
+            {
+              "type": "custom:ducted-ac-card",
+              "compact": true,
+              "zones": [
+                {
+                  "entity": "climate.livingbath",
+                  "name": "Living"
+                },
+                {
+                  "entity": "climate.bed_1",
+                  "name": "Master"
+                },
+                {
+                  "entity": "climate.bed_2",
+                  "name": "Guest"
+                },
+                {
+                  "entity": "climate.bed_3",
+                  "name": "Study"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:rooms-card",
+              "title": "Rooms",
+              "rooms": [
+                {
+                  "name": "Lounge",
+                  "temperature": "sensor.ws3900c_temperature_4",
+                  "humidity": "sensor.ws3900c_humidity_4",
+                  "light": "light.living_room",
+                  "blinds": [
+                    "cover.lounge_room_blind"
+                  ]
+                },
+                {
+                  "name": "Study",
+                  "temperature": "sensor.ws3900c_temperature_1",
+                  "humidity": "sensor.ws3900c_humidity_1",
+                  "light": "light.study_light"
+                },
+                {
+                  "name": "Back Room",
+                  "temperature": "sensor.ws3900c_temperature_2",
+                  "humidity": "sensor.ws3900c_humidity_2",
+                  "light": "light.back_room_light_1",
+                  "climate": "climate.faikin_wifi_module_mqtt_hvac",
+                  "blinds": [
+                    "cover.back_window_blind_left"
+                  ],
+                  "ac_controls": true
+                },
+                {
+                  "name": "Kitchen",
+                  "temperature": "climate.livingbath",
+                  "light": "light.kitchen_cabinet",
+                  "blinds": [
+                    "cover.kitchen_left_blind",
+                    "cover.kitchen_right_blind"
+                  ],
+                  "appliances": [
+                    {
+                      "name": "Dishwasher",
+                      "icon": "mdi:dishwasher",
+                      "status": "sensor.dishwasher_device_status",
+                      "remaining": "sensor.dishwasher_current_program_remaining_time",
+                      "running_states": [
+                        "running",
+                        "pause"
+                      ]
+                    },
+                    {
+                      "name": "Range hood",
+                      "icon": "mdi:fan",
+                      "running": [
+                        "fan.samsung_range_hood_ahd_ww_tp1_22_common",
+                        "switch.range_hood"
+                      ],
+                      "power": "sensor.range_hood_power",
+                      "more": "fan.samsung_range_hood_ahd_ww_tp1_22_common",
+                      "alerts": [
+                        {
+                          "entity": "sensor.samsung_range_hood_ahd_ww_tp1_22_common_filter_status",
+                          "states": [
+                            "wash"
+                          ],
+                          "text": "filter needs a wash"
+                        },
+                        {
+                          "entity": "sensor.samsung_range_hood_ahd_ww_tp1_22_common_filter_status",
+                          "states": [
+                            "replace"
+                          ],
+                          "text": "replace filter"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Laundry",
+                  "temperature": "sensor.ws3900c_temperature_5",
+                  "humidity": "sensor.ws3900c_humidity_5",
+                  "appliances": [
+                    {
+                      "name": "Washer",
+                      "icon": "mdi:washing-machine",
+                      "running": "binary_sensor.samsung_washer_da_wm_tp2_20_common_running",
+                      "progress": "sensor.samsung_washer_da_wm_tp2_20_common_progress_percent",
+                      "finish": "sensor.samsung_washer_da_wm_tp2_20_common_estimated_finish",
+                      "alerts": [
+                        "binary_sensor.samsung_washer_da_wm_tp2_20_common_detergent_low",
+                        "binary_sensor.samsung_washer_da_wm_tp2_20_common_softener_low"
+                      ],
+                      "more": "sensor.samsung_washer_da_wm_tp2_20_common_machine_state"
+                    },
+                    {
+                      "name": "Dryer",
+                      "icon": "mdi:tumble-dryer",
+                      "status": "input_select.dryer_modes",
+                      "running_states": [
+                        "Drying",
+                        "Cooling"
+                      ],
+                      "power": "sensor.smart_plug_mini_power_5"
+                    }
+                  ]
+                }
+              ],
+              "grid_options": {
+                "columns": "full",
+                "rows": "auto"
+              }
+            },
+            {
+              "type": "picture-elements",
+              "camera_image": "camera.h2_driveway_fluent",
+              "camera_view": "auto",
+              "tap_action": {
+                "action": "more-info",
+                "entity": "camera.h2_driveway_fluent"
+              },
+              "elements": [
+                {
+                  "type": "state-label",
+                  "entity": "binary_sensor.side_gate",
+                  "prefix": "Side gate · ",
+                  "style": {
+                    "top": "88%",
+                    "left": "50%",
+                    "color": "white",
+                    "font-size": "15px",
+                    "font-weight": "500",
+                    "background-color": "rgba(0,0,0,0.55)",
+                    "border-radius": "14px",
+                    "padding": "4px 14px",
+                    "white-space": "nowrap"
+                  }
+                },
+                {
+                  "type": "state-label",
+                  "entity": "sensor.side_gate_certainty",
+                  "prefix": "",
+                  "suffix": " sure",
+                  "tap_action": {
+                    "action": "more-info"
+                  },
+                  "style": {
+                    "top": "10%",
+                    "left": "12%",
+                    "color": "white",
+                    "font-size": "12px",
+                    "background-color": "rgba(0,0,0,0.55)",
+                    "border-radius": "10px",
+                    "padding": "2px 8px",
+                    "white-space": "nowrap"
+                  }
+                }
+              ],
+              "grid_options": {
+                "columns": 12,
+                "rows": "auto"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Gate",
+      "path": "gate",
+      "icon": "mdi:gate",
+      "type": "panel",
+      "cards": [
+        {
+          "type": "custom:gate-watch-card",
+          "entity": "binary_sensor.side_gate",
+          "camera": "camera.h2_driveway_fluent",
+          "title": "Side gate pictures"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+# Gate Watch – side gate open/closed from the camera (runs entirely on Home Assistant)
+# Saved as /config/gate_watch.yaml and included from configuration.yaml with:
+#   binary_sensor: !include gate_watch.yaml
+- platform: gate_watch
+  name: Side gate
+  unique_id: gate_watch_side_gate
+  camera: camera.h2_driveway_fluent
+  region: [0.26, 0.23, 0.69, 0.70]          # the yellow box: left, top, right, bottom (0–1)
+  day_night_entity: sensor.h2_driveway_day_night_state
+  scan_seconds: 60
+  trigger_entities:                          # check straight away when these change
+    - binary_sensor.h2_driveway_motion
+    - binary_sensor.h2_driveway_person
+  confirm_count: 2                           # same answer twice in a row before the state changes
