@@ -10,10 +10,12 @@ blueprint:
     Supports a manual override helper: create an `input_boolean` helper first
     (Settings > Devices & Services > Helpers > Create Helper > Toggle), then
     select it below. Turning that helper ON immediately turns the light on
-    and pauses occupancy-based control. Turning it OFF turns the light off
-    and immediately hands control back to the motion sensor.
+    and pauses occupancy-based control. Turning it OFF hands control back to
+    the motion sensor: the light goes off unless someone is still there.
+    The override switches itself off after a set time (default 2 hours) and
+    when everyone leaves home, so a forgotten override doesn't burn all night.
   domain: automation
-  source_url: https://github.com/
+  source_url: https://github.com/JimmySte/home-assistant-blueprints/blob/main/passage_light_occupancy_smart.yaml
   input:
     occupancy_device:
       name: Occupancy Sensor (device)
@@ -52,11 +54,29 @@ blueprint:
       name: Manual Override Helper
       description: >
         An input_boolean helper you create yourself. ON = manual control
-        (light forced on, occupancy ignored). OFF = light forced off,
-        occupancy sensing resumes immediately.
+        (light forced on, occupancy ignored). OFF = occupancy sensing resumes
+        immediately (light off unless the space is occupied).
       selector:
         entity:
           domain: input_boolean
+
+    override_timeout:
+      name: Override Auto-Off After
+      description: Turn the override off by itself after this long.
+      default:
+        hours: 2
+      selector:
+        duration: {}
+
+    presence_entity:
+      name: Home Presence
+      description: >
+        Turns the override off when this reaches 0 (everyone has left).
+        A zone such as zone.home, whose state is the number of people in it.
+      default: zone.home
+      selector:
+        entity:
+          domain: zone
 
     override_brightness:
       name: Override "On" Brightness (%)
@@ -186,7 +206,10 @@ blueprint:
       selector:
         duration: {}
 
-mode: single
+# parallel: events are never dropped. A pending "turn off after the delay" ends
+# early if someone walks back in or the override is switched on (see below).
+mode: parallel
+max: 10
 
 variables:
   daylight_skip_enabled: !input daylight_skip_enabled
@@ -222,6 +245,15 @@ triggers:
     entity_id: !input override_switch
     to: 'off'
     id: override_off
+  - trigger: state
+    entity_id: !input override_switch
+    to: 'on'
+    for: !input override_timeout
+    id: override_expired
+  - trigger: state
+    entity_id: !input presence_entity
+    to: '0'
+    id: everyone_left
 
 conditions: []
 
@@ -239,16 +271,37 @@ actions:
             data:
               brightness_pct: !input override_brightness
 
-      # --- Manual override turned OFF: force light off, occupancy control resumes immediately ---
+      # --- Override timed out, or everyone left home: switch the override off ---
+      # (that fires override_off below, which tidies up the light)
+      - conditions:
+          - condition: trigger
+            id:
+              - override_expired
+              - everyone_left
+          - condition: state
+            entity_id: !input override_switch
+            state: 'on'
+        sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input override_switch
+
+      # --- Manual override turned OFF: occupancy control resumes immediately ---
+      # Light goes off, unless someone is still there (then it stays on until they leave).
       - conditions:
           - condition: trigger
             id:
               - override_off
         sequence:
-          - action: light.turn_off
-            metadata: {}
-            target: !input light_target
-            data: {}
+          - if:
+              - condition: state
+                entity_id: !input occupancy_entity
+                state: 'off'
+            then:
+              - action: light.turn_off
+                metadata: {}
+                target: !input light_target
+                data: {}
 
       # --- Occupancy cleared: turn off after a delay (shorter at night) ---
       # Skipped entirely while override is active.
@@ -266,17 +319,42 @@ actions:
                     after: !input night_start
                     before: !input night_end
                 sequence:
-                  - delay: !input off_delay_night
+                  - wait_for_trigger:
+                      - trigger: state
+                        entity_id: !input occupancy_entity
+                        to: 'on'
+                      - trigger: state
+                        entity_id: !input override_switch
+                        to: 'on'
+                    timeout: !input off_delay_night
+                    continue_on_timeout: true
+                  - if:
+                      - condition: template
+                        value_template: "{{ wait.trigger is none }}"
+                    then:
+                      - action: light.turn_off
+                        metadata: {}
+                        target: !input light_target
+                        data: {}
+            default:
+              # Someone walking back in, or the override going on, cancels the turn-off.
+              - wait_for_trigger:
+                  - trigger: state
+                    entity_id: !input occupancy_entity
+                    to: 'on'
+                  - trigger: state
+                    entity_id: !input override_switch
+                    to: 'on'
+                timeout: !input off_delay_day
+                continue_on_timeout: true
+              - if:
+                  - condition: template
+                    value_template: "{{ wait.trigger is none }}"
+                then:
                   - action: light.turn_off
                     metadata: {}
                     target: !input light_target
                     data: {}
-            default:
-              - delay: !input off_delay_day
-              - action: light.turn_off
-                metadata: {}
-                target: !input light_target
-                data: {}
 
       # --- Occupancy detected: pick a brightness tier ---
       # Skipped entirely while override is active.
